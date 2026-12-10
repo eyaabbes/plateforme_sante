@@ -1307,7 +1307,7 @@ def test_infaisabilite_archive_les_absences_et_desactive_l_ancien_planning(tmp_p
     assert "Demande : 0.0 h" in response.get_data(as_text=True)
 
 
-def test_bouton_nouveau_planning_archive_et_restaure_un_brouillon_propre(tmp_path, monkeypatch):
+def test_bouton_nouveau_planning_supprime_ancien_cycle_et_restaure_un_brouillon(tmp_path, monkeypatch):
     from pathlib import Path
     js_source = Path("static/js/m6.js").read_text(encoding="utf-8")
     assert "fetch(form.action" not in js_source
@@ -1341,14 +1341,15 @@ def test_bouton_nouveau_planning_archive_et_restaure_un_brouillon_propre(tmp_pat
     assert reset.headers["Location"].endswith("#m6-first-step")
     store = routes_m6._lire_echanges()
     assert store["active_plan"] is None
+    assert store["requests"] == []
+    assert store["absences"] == []
+    assert store["generations"] == []
     assert store["latest_generation_id"] is None
-    assert store["last_successful_generation_id"] == old_generation
-    archived = next(g for g in store["generations"] if g["generation_id"] == old_generation)
-    assert archived["absences"][0]["status"] == "confirmed"
-    assert archived["absences"][0]["replacement_id"] == "B"
+    assert store["last_successful_generation_id"] is None
+    assert store["last_generation_id"] is None
     reset_page = client.get("/m6/").get_data(as_text=True)
     assert 'data-planning-state="not_generated"' in reset_page
-    assert old_generation[:8] in reset_page
+    assert old_generation[:8] not in reset_page
     assert ("G"+chr(233)+"n"+chr(233)+"rer le planning") in reset_page
     assert ("G"+chr(233)+"n"+chr(233)+"rer un nouveau planning") not in reset_page
     assert 'value="28"' in reset_page
@@ -1374,7 +1375,7 @@ def test_bouton_nouveau_planning_archive_et_restaure_un_brouillon_propre(tmp_pat
                for service in row["jours"]) == 1
     assert sum(service == "nuit" for row in plan["result"]["solution"]["planning"]
                for service in row["jours"]) == 1
-    assert store["absences"][0]["generation_id"] == old_generation
+    assert store["absences"] == []
     result_page = generated.get_data(as_text=True)
     assert "m6-replacement-flag" not in result_page
     assert 'data-planning-state="generated"' in result_page
@@ -1385,7 +1386,7 @@ def test_bouton_nouveau_planning_archive_et_restaure_un_brouillon_propre(tmp_pat
     assert ("G"+chr(233)+"n"+chr(233)+"rer le planning") not in result_page
     refreshed = client.get("/m6/").get_data(as_text=True)
     assert 'data-planning-state="generated"' in refreshed
-    assert old_generation[:8] in refreshed
+    assert old_generation[:8] not in refreshed
 
 
 def test_reinitialisation_cycle_retourne_la_cause_backend_et_la_journalise(tmp_path, monkeypatch, caplog):

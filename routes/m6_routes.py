@@ -375,20 +375,17 @@ def _commencer_generation(configuration_brute):
 
 
 def _reinitialiser_cycle(configuration_brute):
-    """Archive le planning courant et persiste son formulaire comme brouillon."""
+    """Supprime les données des anciens cycles et conserve la configuration comme brouillon."""
     with _verrou_echanges():
         contenu = _lire_echanges()
-        ancien = contenu.get("active_plan")
-        if ancien:
-            _perimer_demandes(contenu, ancien.get("id"),
-                              generation_id=ancien.get("generation_id"),
-                              revision_ids=ancien.get("revision_ids"))
-            generation_id = _archiver_plan(contenu, ancien)
-            if generation_id:
-                contenu["last_successful_generation_id"] = generation_id
         contenu["active_plan"] = None
+        contenu["requests"] = []
+        contenu["absences"] = []
+        contenu["generations"] = []
         contenu["latest_generation_id"] = None
         contenu["current_generation_id"] = None
+        contenu["last_generation_id"] = None
+        contenu["last_successful_generation_id"] = None
         contenu["planning_state"] = "not_generated"
         contenu["configuration_draft"] = copy.deepcopy(configuration_brute)
         _ecrire_echanges(contenu)
